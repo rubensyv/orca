@@ -1,5 +1,6 @@
 import type { BrowserHttpAuthCredentials } from '../../../../shared/browser/prompts/browser-http-auth'
 import { browserManager } from '../manager/browser-manager'
+import { getBrowserGuestHttpAuthCredentials } from './browser-http-auth-credentials'
 import { browserPagePromptOrigin, openBrowserPagePrompt } from './browser-page-prompts'
 
 function parseCredentials(value: unknown): BrowserHttpAuthCredentials | undefined {
@@ -32,6 +33,18 @@ export function handleBrowserGuestLogin(
   // Cross-origin subresources must not trigger password prompts.
   if (!details.isRequestForNavigation && origin !== browserPagePromptOrigin(guest.getURL())) {
     return
+  }
+  const programmed = getBrowserGuestHttpAuthCredentials(guest.id)
+  if (programmed) {
+    // Latch on first navigation challenge when credentials were set on an empty/about:blank tab.
+    if (programmed.origin === null && details.isRequestForNavigation) {
+      programmed.origin = origin
+    }
+    if (programmed.origin === origin && details.firstAuthAttempt) {
+      event.preventDefault()
+      callback(programmed.username, programmed.password)
+      return
+    }
   }
   const opening = openBrowserPagePrompt({
     kind: 'http-auth',
