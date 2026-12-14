@@ -1,5 +1,9 @@
 import { orchestrationMailNotice } from '../../shared/agent-session/journal/agent-session-message-source'
-import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalRenderItem,
+  AgentJournalSubmission
+} from '../../shared/agent-session/journal/agent-session-journal-types'
+import { typedOnAnotherDevice } from '../bots/bot-typed-in-orca'
 import {
   agentJournalTurnOpener,
   type AgentJournalTurnOpenerRows
@@ -155,6 +159,23 @@ export function openerAnswerDeliveryId(
   }
   const ids = (body.from?.senders ?? []).map((sender) => sender.answerDeliveryId)
   return ids.length > 0 && ids[0] && ids.every((id) => id === ids[0]) ? ids[0] : undefined
+}
+
+/** Whether an opener or any steer accepted into `turnItemId` invalidates single-delivery attribution. */
+export function turnAttributionSuppressed(
+  opener: AgentJournalRenderItem,
+  submissions: readonly AgentJournalSubmission[],
+  turnItemId?: string
+): boolean {
+  return (
+    typedOnAnotherDevice(opener) ||
+    Boolean(
+      turnItemId &&
+      submissions.some(
+        (s) => s.answeredInTurn?.via === 'steer' && s.answeredInTurn.turnItemId === turnItemId
+      )
+    )
+  )
 }
 
 /** The latest turn's opening message, by position: the fallback when its id can't be resolved. */
